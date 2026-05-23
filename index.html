@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Petar i Iva</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080b10;
+    --surface: #0e1219;
+    --surface2: #161c27;
+    --border: #1e2736;
+    --accent: #e8b84b;
+    --text: #e8eaf0;
+    --muted: #6b7a94;
+    --rating-gold: #f5c842;
+    --pill-bg: #1a2135;
+    --watched-color: #4be87a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; font-weight: 300; min-height: 100vh; overflow-x: hidden; }
+  body::before { content: ''; position: fixed; inset: 0; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E"); pointer-events: none; z-index: 0; opacity: 0.4; }
+
+  header { position: relative; z-index: 10; padding: 48px 60px 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+  .logo { display: flex; flex-direction: column; line-height: 1; }
+  .logo-main { font-family: 'Bebas Neue', sans-serif; font-size: 64px; letter-spacing: 4px; background: linear-gradient(135deg, var(--accent) 0%, #fff 60%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .logo-sub { font-size: 11px; letter-spacing: 4px; text-transform: uppercase; color: var(--muted); margin-top: -4px; padding-left: 3px; }
+  .header-right { display: flex; align-items: center; gap: 16px; padding-bottom: 12px; }
+  .refresh-btn { display: flex; align-items: center; gap: 8px; background: var(--accent); color: #0a0a0a; border: none; padding: 10px 22px; font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; transition: all 0.2s; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%); }
+  .refresh-btn:hover { background: #f5cc6a; transform: translateY(-1px); }
+  .refresh-btn svg { transition: transform 0.5s; }
+  .refresh-btn.spinning svg { animation: spin 0.6s linear; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .tmdb-badge { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); border: 1px solid var(--border); padding: 6px 12px; }
+
+  nav { position: relative; z-index: 10; padding: 32px 60px 0; display: flex; flex-direction: column; gap: 20px; }
+  .tab-row { display: flex; gap: 4px; border-bottom: 1px solid var(--border); }
+  .tab { font-family: 'Bebas Neue', sans-serif; font-size: 22px; letter-spacing: 2px; color: var(--muted); background: none; border: none; padding: 8px 28px 16px; cursor: pointer; position: relative; transition: color 0.2s; line-height: 1; }  .tab::after { content: ''; position: absolute; bottom: -1px; left: 0; right: 0; height: 2px; background: var(--accent); transform: scaleX(0); transition: transform 0.2s; }
+  .tab.active { color: var(--text); }
+  .tab.active::after { transform: scaleX(1); }
+  .tab:hover:not(.active) { color: #a0aab8; }
+  .tab.watched-tab.active::after { background: var(--watched-color); }
+  .watched-count-badge { display: inline-flex; align-items: center; justify-content: center; background: var(--watched-color); color: #0a0a0a; font-size: 11px; font-family: 'DM Sans', sans-serif; font-weight: 500; border-radius: 50%; width: 20px; height: 20px; margin-left: 6px; vertical-align: middle; }
+  .controls-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-bottom: 4px; }
+  .genre-row { display: flex; }  .divider-dot { color: var(--border); font-size: 18px; line-height: 32px; }
+  .pill { background: var(--pill-bg); border: 1px solid var(--border); color: var(--muted); padding: 5px 14px; font-size: 12px; letter-spacing: 0.5px; cursor: pointer; transition: all 0.15s; border-radius: 2px; white-space: nowrap; }
+  .pill:hover { border-color: var(--accent); color: var(--text); }
+  .pill.active { background: var(--accent); border-color: var(--accent); color: #0a0a0a; font-weight: 500; }
+
+  .results-info { position: relative; z-index: 10; padding: 20px 60px 0; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 16px; }
+  .results-info span { color: var(--accent); }
+  .progress-bar-wrap { flex: 1; max-width: 200px; height: 2px; background: var(--border); border-radius: 1px; overflow: hidden; display: none; }
+  .progress-bar-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.3s; }
+
+  .grid-container { position: relative; z-index: 10; padding: 24px 60px 60px; }
+  .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); cursor: pointer; transition: all 0.25s; position: relative; overflow: hidden; }
+  .card:hover { border-color: #2e3d56; transform: translateY(-3px); box-shadow: 0 12px 40px rgba(0,0,0,0.5); }
+  .card.expanded { border-color: var(--accent); }
+  .card.is-watched { border-color: #1e3d2a; }
+  .card.is-watched .card-poster { filter: brightness(0.7) saturate(0.5); }
+
+  .card-poster { width: 100%; aspect-ratio: 2/3; object-fit: cover; display: block; background: var(--surface2); }
+  .card-poster-placeholder { width: 100%; aspect-ratio: 2/3; background: var(--surface2); display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 40px; }
+  .card-body { padding: 14px; position: relative; }
+  .card-rating { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; }
+  .star { color: var(--rating-gold); font-size: 12px; }
+  .rating-val { font-family: 'Bebas Neue', sans-serif; font-size: 18px; color: var(--rating-gold); letter-spacing: 1px; }
+  .rating-count { font-size: 10px; color: var(--muted); margin-left: 2px; }
+  .card-title { font-size: 14px; font-weight: 500; line-height: 1.3; margin-bottom: 4px; color: var(--text); padding-right: 28px; }
+  .card-meta { font-size: 11px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+  .card-meta-dot { color: var(--border); }
+
+  .watch-btn { position: absolute; top: 10px; right: 10px; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--border); background: var(--surface2); color: var(--muted); font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; z-index: 5; line-height: 1; }
+  .watch-btn:hover { border-color: var(--watched-color); color: var(--watched-color); }
+  .watch-btn.watched { border-color: var(--watched-color); background: rgba(75,232,122,0.15); color: var(--watched-color); }
+
+  .watched-overlay { position: absolute; top: 10px; left: 10px; background: rgba(75,232,122,0.2); border: 1px solid var(--watched-color); color: var(--watched-color); font-size: 10px; letter-spacing: 1px; padding: 2px 8px; text-transform: uppercase; display: none; }
+  .card.is-watched .watched-overlay { display: block; }
+
+  .card-expand { max-height: 0; overflow: hidden; transition: max-height 0.4s ease; }
+  .card.expanded .card-expand { max-height: 500px; }
+  .card-expand-inner { padding: 0 14px 14px; border-top: 1px solid var(--border); padding-top: 12px; margin-top: 2px; }
+  .expand-overview { font-size: 12px; line-height: 1.7; color: #8a9ab8; margin-bottom: 12px; }
+  .expand-section { margin-bottom: 10px; }
+  .expand-label { font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+  .streaming-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .streaming-chip { background: var(--surface2); border: 1px solid var(--border); font-size: 10px; padding: 3px 10px; color: var(--text); border-radius: 1px; }
+  .no-streaming { font-size: 11px; color: var(--muted); font-style: italic; }
+  .genres-chips { display: flex; gap: 5px; flex-wrap: wrap; }
+  .genre-chip { font-size: 10px; padding: 2px 8px; border: 1px solid var(--border); color: var(--muted); border-radius: 1px; }
+  .expand-chevron { position: absolute; top: 12px; right: 12px; color: var(--muted); font-size: 10px; transition: transform 0.3s; pointer-events: none; }
+  .card.expanded .expand-chevron { transform: rotate(180deg); color: var(--accent); }
+  .rank-badge { position: absolute; top: 10px; left: 10px; background: rgba(8,11,16,0.85); border: 1px solid var(--border); font-family: 'Bebas Neue', sans-serif; font-size: 14px; letter-spacing: 1px; padding: 2px 8px; color: var(--accent); backdrop-filter: blur(4px); }
+
+  .loading-state { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 80px 0; gap: 16px; color: var(--muted); font-size: 13px; letter-spacing: 1px; text-transform: uppercase; }
+  .loader { width: 36px; height: 36px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  .error-state { padding: 40px; text-align: center; color: #e06060; font-size: 13px; letter-spacing: 0.5px; border: 1px solid #3d1a1a; background: #1a0e0e; }
+  .empty-watched { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 80px 0; gap: 12px; color: var(--muted); font-size: 14px; grid-column: 1/-1; }
+  .empty-watched .big-icon { font-size: 48px; opacity: 0.3; }
+
+  /* Pagination */
+  .pagination { grid-column: 1/-1; display: flex; justify-content: center; align-items: center; gap: 6px; padding: 40px 0 10px; flex-wrap: wrap; }
+  .page-btn { background: var(--pill-bg); border: 1px solid var(--border); color: var(--muted); padding: 6px 12px; font-size: 12px; cursor: pointer; transition: all 0.15s; border-radius: 2px; font-family: 'DM Sans', sans-serif; min-width: 36px; text-align: center; }
+  .page-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--text); }
+  .page-btn.active { background: var(--accent); border-color: var(--accent); color: #0a0a0a; font-weight: 500; }
+  .page-btn:disabled { opacity: 0.3; cursor: default; }
+  .page-info { font-size: 11px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; padding: 0 8px; }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  @media (max-width: 768px) {
+    header, nav, .grid-container, .results-info { padding-left: 20px; padding-right: 20px; }
+    .logo-main { font-size: 44px; }
+    .cards-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+  .card { animation: fadeUp 0.3s ease both; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-main">Watchlist</div>
+    <div class="logo-sub">Powered by Petar · Sorted by Rating</div>
+  </div>
+  <div class="header-right">
+    <div class="tmdb-badge">TMDB Data</div>
+    <button class="refresh-btn" id="refreshBtn" onclick="refresh()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M23 4v6h-6"/><path d="M1 20v-6h6"/>
+        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+      </svg>
+      Refresh
+    </button>
+  </div>
+</header>
+
+<nav>
+  <div class="tab-row">
+    <button class="tab active" onclick="switchTab('movies', this)"> Movies</button>
+    <button class="tab" onclick="switchTab('series', this)"> Series</button>
+    <button class="tab watched-tab" onclick="switchTab('watched', this)">Watched</button>
+      </div>
+      <div class="controls-row" id="controlsRow">
+    <div class="period-row" id="periodRow">
+      <button class="pill active" onclick="setPeriod(1, this)">1 Month</button>
+      <button class="pill" onclick="setPeriod(3, this)">3 Months</button>
+      <button class="pill" onclick="setPeriod(6, this)">6 Months</button>
+      <button class="pill" onclick="setPeriod(0, this)">All Time</button>
+    </div>
+    <div class="divider-dot" id="genreDivider">·</div>
+    <div class="genre-row" id="genreRow"></div>
+  </div>
+  <div style="padding-bottom:8px">
+    <input id="searchInput" type="text" placeholder="Search titles…"
+      oninput="onSearch()"
+      style="background:var(--surface2);border:1px solid var(--border);color:var(--text);
+             padding:8px 16px;font-family:'DM Sans',sans-serif;font-size:13px;
+             width:320px;outline:none;border-radius:2px;transition:border-color 0.2s;"
+      onfocus="this.style.borderColor='var(--accent)'"
+      onblur="this.style.borderColor='var(--border)'" />
+  </div>
+</nav>
+
+<div class="results-info" id="resultsInfo">
+  <span id="resultsText"></span>
+  <div class="progress-bar-wrap" id="progressWrap">
+    <div class="progress-bar-fill" id="progressFill"></div>
+  </div>
+</div>
+
+<div class="grid-container">
+  <div class="cards-grid" id="cardsGrid">
+    <div class="loading-state" style="grid-column:1/-1">
+      <div class="loader"></div>
+      <div>Loading...</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_KEY = '4053ff7f57029fcd628cb31be6a142bf';
+const BASE = 'https://api.themoviedb.org/3';
+const IMG = 'https://image.tmdb.org/t/p/w342';
+const PAGE_SIZE = 100;
+
+const GENRES_MOVIE = {28:'Action',12:'Adventure',16:'Animation',35:'Comedy',80:'Crime',99:'Documentary',18:'Drama',10751:'Family',14:'Fantasy',36:'History',27:'Horror',10402:'Music',9648:'Mystery',10749:'Romance',878:'Sci-Fi',53:'Thriller',10752:'War',37:'Western'};
+const GENRES_TV    = {10759:'Action & Adventure',16:'Animation',35:'Comedy',80:'Crime',99:'Documentary',18:'Drama',10751:'Family',10762:'Kids',9648:'Mystery',10764:'Reality',10765:'Sci-Fi & Fantasy',10766:'Soap',10767:'Talk',10768:'War & Politics',37:'Western'};
+
+const watchedItems = {};
+let state = {
+  tab: 'movies',
+  period: 1,
+  genre: null,
+  search: '',
+  page: 1,
+  data: [],
+  expanded: null,
+  streamingCache: {},
+  watched: loadWatched()
+};
+
+function loadWatched() {
+  try {
+    const ids = new Set(JSON.parse(localStorage.getItem('cs_watched') || '[]'));
+    const items = JSON.parse(localStorage.getItem('cs_watched_items') || '{}');
+    Object.assign(watchedItems, items);
+    return ids;
+  } catch { return new Set(); }
+}
+
+function saveWatched() {
+  localStorage.setItem('cs_watched', JSON.stringify([...state.watched]));
+  localStorage.setItem('cs_watched_items', JSON.stringify(watchedItems));
+}
+function getDateRange(months) {
+  const now = new Date();
+  const end = now.toISOString().split('T')[0];
+  if (months === 0) return { from: '1900-01-01', to: end };
+  const start = new Date(now);
+  start.setMonth(start.getMonth() - months);
+  return { from: start.toISOString().split('T')[0], to: end };
+}
+
+async function fetchPage(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+async function fetchAllPages(buildUrl, maxPages = 10) {
+  const first = await fetchPage(buildUrl(1));
+  const total = Math.min(first.total_pages || 1, maxPages);
+  const rest = await Promise.all(
+    Array.from({length: total - 1}, (_, i) =>
+      fetchPage(buildUrl(i + 2)).catch(() => ({ results: [] }))
+    )
+  );
+  return [first, ...rest].flatMap(p => p.results || []);
+}
+
+function setProgress(pct) {
+  const wrap = document.getElementById('progressWrap');
+  const fill = document.getElementById('progressFill');
+  if (pct >= 100) { wrap.style.display = 'none'; return; }
+  wrap.style.display = 'block';
+  fill.style.width = pct + '%';
+}
+
+async function loadData() {
+  showLoading();
+  state.expanded = null;
+  state.page = 1;
+  setProgress(10);
+
+  const isMovie = state.tab === 'movies';
+  const type    = isMovie ? 'movie' : 'tv';
+  const { from, to } = getDateRange(state.period);
+  const dateField = isMovie ? 'release_date' : 'first_air_date';
+  const minVotes  = state.period === 1 ? 5 : state.period === 3 ? 10 : state.period === 6 ? 20 : 200;
+
+  try {
+    let results = [];
+
+    if (state.period === 0) {
+      results = await fetchAllPages(
+        p => `${BASE}/${type}/top_rated?api_key=${API_KEY}&language=en-US&page=${p}&region=US`,
+        500
+      );
+      setProgress(60);
+    } else {
+      const byCount = fetchAllPages(
+        p => `${BASE}/discover/${type}?api_key=${API_KEY}&language=en-US&sort_by=vote_count.desc&vote_count.gte=${minVotes}&${dateField}.gte=${from}&${dateField}.lte=${to}&page=${p}`,
+        10
+      );
+      const byRating = fetchAllPages(
+        p => `${BASE}/discover/${type}?api_key=${API_KEY}&language=en-US&sort_by=vote_average.desc&vote_count.gte=${minVotes}&${dateField}.gte=${from}&${dateField}.lte=${to}&page=${p}`,
+        5
+      );
+      setProgress(40);
+      const [r1, r2] = await Promise.all([byCount, byRating]);
+      results = [...r1, ...r2];
+      setProgress(70);
+    }
+
+    const seen = new Set();
+    results = results.filter(r => {
+      if (seen.has(r.id)) return false;
+      seen.add(r.id); return true;
+    });
+
+    if (state.period > 0) {
+      results = results.filter(r => {
+        const d = r.release_date || r.first_air_date || '';
+        return d >= from && d <= to;
+      });
+    }
+
+    results = results.filter(r => (r.vote_count || 0) >= minVotes);
+    results.sort((a, b) => b.vote_average - a.vote_average);
+
+    setProgress(90);
+    state.data = results;
+    buildGenreFilter(results, isMovie ? GENRES_MOVIE : GENRES_TV);
+    renderCards();
+    setProgress(100);
+  } catch(e) {
+    showError(e.message);
+    setProgress(100);
+  }
+}
+
+function buildGenreFilter(results, genreMap) {
+  const counts = {};
+  results.forEach(r => (r.genre_ids || []).forEach(g => {
+    if (genreMap[g]) counts[g] = (counts[g]||0)+1;
+  }));
+  const sorted = Object.entries(counts).filter(([,c]) => c >= 2).sort((a,b) => b[1]-a[1]).slice(0,20);
+  const row = document.getElementById('genreRow');
+  const currentLabel = state.genre ? genreMap[state.genre] || 'Genre' : 'All Genres';
+  row.innerHTML = `
+    <select onchange="setGenreFromSelect(this)"
+      style="background:var(--surface2);border:1px solid var(--border);color:var(--text);
+             padding:6px 14px;font-family:'DM Sans',sans-serif;font-size:12px;
+             border-radius:2px;outline:none;cursor:pointer;transition:border-color 0.2s;
+             appearance:none;-webkit-appearance:none;padding-right:28px;
+             background-image:url('data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2210%22 height=%226%22 viewBox=%220 0 10 6%22><path d=%22M0 0l5 6 5-6z%22 fill=%22%236b7a94%22/></svg>');
+             background-repeat:no-repeat;background-position:right 10px center;">
+      <option value="">All Genres</option>
+      ${sorted.map(([id]) => `<option value="${id}" ${state.genre==id?'selected':''}>${genreMap[id]}</option>`).join('')}
+    </select>`;
+  row.querySelector('select').addEventListener('focus', e => e.target.style.borderColor = 'var(--accent)');
+  row.querySelector('select').addEventListener('blur',  e => e.target.style.borderColor = 'var(--border)');
+}
+function setGenreFromSelect(sel) {
+  state.genre = sel.value || null;
+  state.page = 1;
+  renderCards();
+}
+function filteredData() {
+  if (state.tab === 'watched') return getWatchedItems();
+  let data = state.data;
+  if (state.genre) data = data.filter(r => (r.genre_ids||[]).includes(Number(state.genre)));
+  if (state.search) {
+    const q = state.search.toLowerCase();
+    data = data.filter(r => (r.title || r.name || '').toLowerCase().includes(q));
+  }
+  return data;
+}
+async function onSearch() {
+  state.search = document.getElementById('searchInput').value.trim();
+  state.page = 1;
+
+  if (state.search.length >= 2) {
+    const type = state.tab === 'series' ? 'tv' : 'movie';
+    try {
+      const res = await fetchPage(
+        `${BASE}/search/${type}?api_key=${API_KEY}&language=en-US&query=${encodeURIComponent(state.search)}&page=1`
+      );
+      const searchResults = (res.results || []).slice(0, 20);
+      // Merge into data if not already present
+      const existingIds = new Set(state.data.map(r => r.id));
+      searchResults.forEach(r => {
+        if (!existingIds.has(r.id)) state.data.push(r);
+      });
+    } catch {}
+  }
+
+  renderCards();
+}
+function renderCards() {
+  const grid = document.getElementById('cardsGrid');
+  const isWatchedTab = state.tab === 'watched';
+  const isMovie = state.tab === 'movies';
+  const genreMap = isMovie ? GENRES_MOVIE : GENRES_TV;
+
+  const allData = filteredData();
+  const totalPages = Math.ceil(allData.length / PAGE_SIZE);
+  // Clamp page within valid range
+  if (state.page > totalPages && totalPages > 0) state.page = totalPages;
+  const paged = allData.slice((state.page - 1) * PAGE_SIZE, state.page * PAGE_SIZE);
+
+  const label = isWatchedTab ? 'watched titles' : 'titles';
+  if (isWatchedTab) {
+  const movies = [...state.watched].filter(id => watchedItems[id]?.title).length;
+  const series = [...state.watched].filter(id => watchedItems[id]?.name).length;
+  document.getElementById('resultsText').innerHTML =
+    `<span>${movies}</span> Movies · <span>${series}</span> Series · <span>${allData.length}</span> Total watched`;
+  } else {
+  document.getElementById('resultsText').innerHTML =        `Showing <span>${allData.length}</span> ${label} · Sorted by rating · Page <span>${state.page}</span> of <span>${totalPages || 1}</span>`;
+  }  
+
+  if (allData.length === 0) {
+    grid.innerHTML = isWatchedTab
+      ? `<div class="empty-watched"><div class="big-icon">🎬</div><div>No watched titles yet.</div><div style="font-size:12px;margin-top:4px">Click the ✓ button on any card to mark it watched.</div></div>`
+      : `<div class="error-state" style="grid-column:1/-1">No results for this filter combination.</div>`;
+    return;
+  }
+
+  const gMap = isWatchedTab
+    ? (id) => ({ ...GENRES_MOVIE, ...GENRES_TV })[id]
+    : (id) => genreMap[id];
+
+  // Global rank offset for current page
+  const rankOffset = (state.page - 1) * PAGE_SIZE;
+
+  const cardsHtml = paged.map((item, i) => {
+    const title    = item.title || item.name || 'Unknown';
+    const year     = (item.release_date || item.first_air_date || '').split('-')[0];
+    const rating   = item.vote_average ? item.vote_average.toFixed(1) : 'N/A';
+    const votes    = item.vote_count ? formatVotes(item.vote_count) : '';
+    const genres   = (item.genre_ids||[]).map(g => gMap(g)).filter(Boolean).slice(0,3);
+    const overview = item.overview || 'No description available.';
+    const isExp    = state.expanded === item.id;
+    const isW      = state.watched.has(String(item.id));
+    const posterUrl = item.poster_path ? `${IMG}${item.poster_path}` : null;
+    const rank     = rankOffset + i + 1;
+
+    return `
+    <div class="card ${isExp?'expanded':''} ${isW?'is-watched':''}" id="card-${item.id}" style="animation-delay:${Math.min(i*0.02,0.4)}s">
+      <div class="rank-badge">#${rank}</div>
+      <div class="watched-overlay">✓ Watched</div>
+      ${posterUrl
+        ? `<img class="card-poster" src="${posterUrl}" alt="${title}" loading="lazy" onclick="toggleExpand(${item.id}, event)">`
+        : `<div class="card-poster-placeholder" onclick="toggleExpand(${item.id}, event)">🎬</div>`}
+      <div class="card-body" onclick="toggleExpand(${item.id}, event)">
+        <button class="watch-btn ${isW?'watched':''}" onclick="toggleWatched(${item.id}, event)" title="${isW?'Remove from watched':'Mark as watched'}">✓</button>
+        <div class="expand-chevron">▼</div>
+        <div class="card-rating">
+          <span class="star">★</span>
+          <span class="rating-val">${rating}</span>
+          <span class="rating-count">${votes}</span>
+        </div>
+        <div class="card-title">${title}</div>
+        <div class="card-meta">
+          <span>${year||'—'}</span>
+          ${genres[0]?`<span class="card-meta-dot">·</span><span>${genres[0]}</span>`:''}
+        </div>
+      </div>
+      <div class="card-expand">
+        <div class="card-expand-inner" id="expand-${item.id}">
+          <div id="play-${item.id}"></div>
+          <p class="expand-overview">${overview.length>220?overview.slice(0,220)+'…':overview}</p>
+          ${genres.length?`<div class="expand-section"><div class="expand-label">Genres</div><div class="genres-chips">${genres.map(g=>`<span class="genre-chip">${g}</span>`).join('')}</div></div>`:''}
+          <div class="expand-section" id="streaming-${item.id}">
+            <div class="expand-label">Where to Watch</div>
+            <div class="streaming-chips"><span class="no-streaming">Loading…</span></div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Build pagination
+  const paginationHtml = buildPagination(state.page, totalPages);
+
+  grid.innerHTML = cardsHtml + paginationHtml;
+}
+
+function buildPagination(current, total) {
+  if (total <= 1) return '';
+
+  let pages = [];
+  // Always show first, last, current ±2, with ellipsis
+  const range = new Set([1, total, current]);
+  for (let i = Math.max(1, current-2); i <= Math.min(total, current+2); i++) range.add(i);
+  const sorted = [...range].sort((a,b)=>a-b);
+
+  let html = `<div class="pagination">`;
+  html += `<button class="page-btn" onclick="goPage(${current-1})" ${current===1?'disabled':''}>← Prev</button>`;
+
+  let prev = null;
+  for (const p of sorted) {
+    if (prev !== null && p - prev > 1) {
+      html += `<span class="page-info">…</span>`;
+    }
+    html += `<button class="page-btn ${p===current?'active':''}" onclick="goPage(${p})">${p}</button>`;
+    prev = p;
+  }
+
+  html += `<button class="page-btn" onclick="goPage(${current+1})" ${current===total?'disabled':''}>Next →</button>`;
+  html += `</div>`;
+  return html;
+}
+
+function goPage(p) {
+  const total = Math.ceil(filteredData().length / PAGE_SIZE);
+  if (p < 1 || p > total) return;
+  state.page = p;
+  state.expanded = null;
+  renderCards();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function getWatchedItems() {
+  return [...state.watched]
+    .map(id => watchedItems[id])
+    .filter(Boolean)
+    .sort((a, b) => b.vote_average - a.vote_average);
+}
+
+function toggleWatched(id, e) {
+  e.stopPropagation();
+  const sid = String(id);
+  const item = state.data.find(r => r.id === id);
+  if (item) watchedItems[sid] = item;
+  if (state.watched.has(sid)) {
+    state.watched.delete(sid);
+  } else {
+    state.watched.add(sid);
+  }
+  saveWatched();
+  const card = document.getElementById(`card-${id}`);
+  const btn  = card?.querySelector('.watch-btn');
+  if (card) card.classList.toggle('is-watched', state.watched.has(sid));
+  if (btn)  btn.classList.toggle('watched', state.watched.has(sid));
+  if (btn)  btn.title = state.watched.has(sid) ? 'Remove from watched' : 'Mark as watched';
+}
+
+async function toggleExpand(id, e) {
+  e.stopPropagation();
+  const card = document.getElementById(`card-${id}`);
+  if (!card) return;
+  if (state.expanded === id) {
+    state.expanded = null;
+    card.classList.remove('expanded');
+    return;
+  }
+  if (state.expanded) {
+    document.getElementById(`card-${state.expanded}`)?.classList.remove('expanded');
+  }
+  state.expanded = id;
+  card.classList.add('expanded');
+  await loadStreaming(id);
+}
+
+async function loadStreaming(id) {
+  const el = document.getElementById(`streaming-${id}`);
+  if (!el) return;
+  if (state.streamingCache[id]) { renderStreaming(id, state.streamingCache[id]); return; }
+  const type = (state.tab === 'movies' || watchedItems[String(id)]?.title) ? 'movie' : 'tv';
+  try {
+    const details = await fetchPage(`${BASE}/${type}/${id}/external_ids?api_key=${API_KEY}`);
+    const imdbId = details.imdb_id;
+    const playEl = document.getElementById(`play-${id}`);
+    if (playEl && imdbId) {
+      playEl.innerHTML = `<a href="https://playimdb.com/title/${imdbId}/" target="_blank"
+        style="display:inline-flex;align-items:center;gap:6px;background:var(--accent);color:#0a0a0a;
+               font-size:11px;font-weight:500;padding:4px 12px;text-decoration:none;letter-spacing:1px;
+               text-transform:uppercase;border-radius:1px;margin-bottom:10px;">▶ Play</a>`;
+    }
+    const data = await fetchPage(`${BASE}/${type}/${id}/watch/providers?api_key=${API_KEY}`);
+    const us = data.results?.US;
+    const providers = [...(us?.flatrate||[]), ...(us?.free||[]), ...(us?.ads||[])];
+    const unique = [...new Map(providers.map(p=>[p.provider_id,p])).values()].slice(0,8);
+    state.streamingCache[id] = unique;
+    renderStreaming(id, unique);
+  } catch { renderStreaming(id, []); }
+}
+
+function renderStreaming(id, providers) {
+  const el = document.getElementById(`streaming-${id}`);
+  if (!el) return;
+  const chips = el.querySelector('.streaming-chips');
+  if (!chips) return;
+  chips.innerHTML = providers.length === 0
+    ? `<span class="no-streaming">Not available on major US platforms</span>`
+    : providers.map(p=>`<span class="streaming-chip">${p.provider_name}</span>`).join('');
+}
+
+function formatVotes(n) {
+  if (n >= 1000000) return `${(n/1000000).toFixed(1)}M`;
+  if (n >= 1000)    return `${(n/1000).toFixed(0)}K`;
+  return n;
+}
+function showLoading() {
+  document.getElementById('cardsGrid').innerHTML = `<div class="loading-state" style="grid-column:1/-1"><div class="loader"></div><div>Fetching titles…</div></div>`;
+  document.getElementById('resultsText').innerHTML = '';
+  document.getElementById('genreRow').innerHTML = '';
+}
+function showError(msg) {
+  document.getElementById('cardsGrid').innerHTML = `<div class="error-state" style="grid-column:1/-1">⚠ Failed to load: ${msg}<br><br><small>Check your API key or network connection.</small></div>`;
+}
+
+function switchTab(tab, btn) {
+  state.tab = tab;
+  state.genre = null;
+  state.expanded = null;
+  state.page = 1;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  const controlsRow = document.getElementById('controlsRow');
+  if (tab === 'watched') {
+    controlsRow.style.display = 'none';
+    document.getElementById('resultsText').innerHTML = '';
+    renderCards();
+  } else {
+    controlsRow.style.display = 'flex';
+    loadData();
+  }
+}
+
+function setPeriod(months, btn) {
+  state.period = months;
+  state.genre = null;
+  state.page = 1;
+  document.querySelectorAll('.period-row .pill').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  loadData();
+}
+
+function setGenre(id, btn) {
+  state.genre = id;
+  state.page = 1;
+  document.querySelectorAll('.genre-row .pill').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  renderCards();
+}
+
+function refresh() {
+  if (state.tab === 'watched') return;
+  state.streamingCache = {};
+  const btn = document.getElementById('refreshBtn');
+  btn.classList.add('spinning');
+  setTimeout(() => btn.classList.remove('spinning'), 600);
+  loadData();
+}
+loadData();
+</script>
+</body>
+</html>
